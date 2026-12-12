@@ -1,0 +1,44 @@
+[scan]
+include = ["**"]
+exclude = ["target/**", ".git/**", "node_modules/**", "vendor/**", ".venv/**", "dist/**", "build/**", ".agents/skills/locus-suite/**", "architecture.locus"]
+
+[contract]
+map = "architecture.locus"
+sources = ["src/**", "examples/**", "tests/**"]
+
+[observation]
+rust_entry = "src/lib.rs"
+
+[dependency_coverage]
+status = "partial"
+scope = "Plugin installation and capability lookup in the library, photo example and integration tests. The Rust observer follows the library crate only."
+
+[[dependency]]
+from = "composition"
+to = "registry"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "photo"
+to = "composition"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "photo"
+to = "registry"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "kernel_tests"
+to = "composition"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "kernel_tests"
+to = "registry"
+origin = "observed"
+endorsement = "unreviewed"

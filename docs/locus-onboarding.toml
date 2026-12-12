@@ -1,0 +1,21 @@
+# Locus is optional for building and testing Modkit. Its checkpoints are local
+# to each checkout. On a code-only filesystem, link .locus to an empty state
+# directory outside the checkout's volume first.
+#
+# For a new checkout without a checkpoint, review the map against the sources
+# below. If the flow matches, establish the baseline once from the project root.
+#   locus work onboard --onboarding --intent "Map the existing architecture"
+#   locus context composition --work onboard
+#   locus check --complete onboard --feedback docs/locus-onboarding.toml
+#   locus check
+
+outcome = "retain"
+conclusion = """
+The photo host registers storage last. AppBuilder resolves both decoders'
+prerequisites and installs storage first. Registry holds the singleton and
+the ordered decoder extensions. The integration tests exercise visibility
+during installation and show that a failed install drops the partial registry
+and skips later plugins while earlier external effects remain. The existing
+Locus guidance covers this flow without a project-specific skill.
+"""
+evidence = ["src/lib.rs", "examples/photo.rs", "tests/plugin_kernel.rs"]

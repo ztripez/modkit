@@ -1,0 +1,27 @@
+# @locus component: composition
+# @locus description: Plugin, AppBuilder and App define how the host assembles an application.
+# @locus responsibility: Validate plugin IDs and resolve prerequisites before installation.
+# @locus responsibility: Run installers synchronously and return the assembled App or the first installation error.
+# @locus owns: plugin.installation_order
+# @locus depends: registry
+# @locus boundary: kernel
+
+# @locus component: registry
+# @locus description: Registry stores typed capabilities for one application.
+# @locus responsibility: Enforce one singleton provider per interface and identify conflicting providers.
+# @locus responsibility: Preserve extension registration order and serve typed lookups.
+# @locus owns: capabilities.singletons
+# @locus owns: capabilities.extensions
+# @locus boundary: kernel
+
+# @locus component: photo
+# @locus responsibility: Select storage and decoder plugins and use their capabilities to store sample photo records.
+# @locus depends: composition
+# @locus depends: registry
+# @locus boundary: example
+
+# @locus component: kernel_tests
+# @locus responsibility: Exercise installation order, failure handling, lifetimes and application isolation via the public API.
+# @locus depends: composition
+# @locus depends: registry
+# @locus boundary: tests

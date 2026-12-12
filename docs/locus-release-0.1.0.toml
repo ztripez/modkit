@@ -1,0 +1,8 @@
+outcome = "retain"
+conclusion = """
+The README runs as a doctest against the same AppBuilder and Registry API
+used by the photo host. Both endpoints install after the prefix provider and
+return routes in registration order. The existing composition and registry
+roles cover this example. Packaging introduces no new runtime responsibilities.
+"""
+evidence = ["README.md", "src/lib.rs", "tests/plugin_kernel.rs", ".github/workflows/ci.yml"]

@@ -4,10 +4,21 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
-description = "Small, embeddable, dependency-free plugin composition kernel"
-publish = false
-
-[dependencies]
+description = "Compose Rust applications from plugins with typed services, ordered extensions, and no dependencies"
+repository = "https://github.com/ztripez/modkit"
+documentation = "https://docs.rs/modkit"
+readme = "README.md"
+keywords = ["plugins", "composition", "registry", "extensions", "dependency-injection"]
+categories = ["rust-patterns"]
+include = [
+    "/src/**",
+    "/examples/photo.rs",
+    "/tests/plugin_kernel.rs",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE-MIT",
+    "/LICENSE-APACHE",
+]
 
 [lints.rust]
 unsafe_code = "forbid"

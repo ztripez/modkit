@@ -1,53 +1,4 @@
-//! Modkit — a small, embeddable, dependency-free plugin composition kernel.
-//!
-//! Modkit accepts explicitly selected [`Plugin`] installers, resolves their
-//! installation dependencies, collects typed singleton services and
-//! multi-provider extensions in a [`Registry`], and exposes the assembled
-//! capabilities through an immutable [`App`].
-//!
-//! # Installer lifecycle
-//!
-//! A [`Plugin`] is a synchronous **installer**, not a long-running actor.
-//! During [`AppBuilder::build`], Modkit invokes [`Plugin::install`] for each
-//! plugin in dependency order and then drops all plugin installer values when
-//! `build` completes.
-//!
-//! Registered `Arc<T>` values outlive their plugin installers for as long as the
-//! resulting [`App`] (or another `Arc` owner) remains alive. Modkit does not
-//! own threads, async runtimes, schedulers, or background loops; the host
-//! application owns execution of every registered capability.
-//!
-//! # Dependency and ordering semantics
-//!
-//! - [`Plugin::requires`] declares **installation dependencies by plugin ID**.
-//!   It guarantees that prerequisite plugins complete installation before the
-//!   requiring plugin runs. It does **not** guarantee that a particular service
-//!   trait was registered or that any runtime readiness condition holds.
-//! - Prerequisite plugins always install before plugins that depend on them.
-//!   For otherwise independent plugins, traversal follows the host's explicit
-//!   registration order. Extension enumeration via [`App::extensions`] follows
-//!   the order in which plugins completed installation.
-//! - Neither dependency order nor extension order implies runtime scheduling
-//!   priority, provider preference, or startup/shutdown order.
-//!
-//! # Error and failure semantics
-//!
-//! [`AppBuilder::build`] validates duplicate plugin IDs, missing dependencies,
-//! and dependency cycles before installing any plugin. During installation,
-//! duplicate singleton service registrations and plugin-returned errors abort
-//! the build immediately: remaining plugins do not run, and the partially
-//! populated [`Registry`] is dropped (releasing any `Arc` values held solely by
-//! the registry).
-//!
-//! Failed installation is **not** transactional with respect to external side
-//! effects. Plugins remain responsible for cleaning up external resources they
-//! create during [`Plugin::install`].
-//!
-//! # Isolation
-//!
-//! Every [`App`] owns an independent capability registry. Building multiple
-//! `App` instances in the same process never shares or cross-contaminates
-//! registrations.
+#![doc = include_str!("../README.md")]
 
 use std::any::{Any, TypeId, type_name};
 use std::collections::HashMap;
@@ -223,6 +174,8 @@ struct ServiceEntry {
     value: Box<dyn Any + Send + Sync>,
 }
 
+// @locus component: registry
+
 /// Mutable capability registry passed to [`Plugin::install`].
 ///
 /// Plugins use [`Registry::provide`] to publish at most one singleton service
@@ -319,6 +272,9 @@ impl Registry {
             .map_or(&[], Vec::as_slice)
     }
 }
+
+// @locus component: composition
+// @locus depends: registry
 
 /// Builder that collects explicitly selected plugins, validates their
 /// dependency graph, and installs them into an immutable [`App`].

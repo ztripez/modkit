@@ -1,6 +1,10 @@
 //! Minimal photo-app composition example illustrating Modkit's singleton
 //! service and multi-provider extension patterns.
 
+// @locus component: photo
+// @locus depends: composition
+// @locus depends: registry
+
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 

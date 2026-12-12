@@ -1,5 +1,9 @@
 //! Integration tests for the Modkit plugin composition kernel.
 
+// @locus component: kernel_tests
+// @locus depends: composition
+// @locus depends: registry
+
 use std::error::Error;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -596,7 +600,8 @@ fn empty_app_and_boxed_plugins_work_and_app_is_send_sync() {
     let Ok(empty) = empty else {
         panic!("expected empty build to succeed");
     };
-    assert!(empty.installed().is_empty());
+    let no_plugins: &[&str] = &[];
+    assert_eq!(empty.installed(), no_plugins);
     assert!(empty.service::<dyn Storage>().is_none());
     assert!(empty.extensions::<dyn Decoder>().is_empty());
 
