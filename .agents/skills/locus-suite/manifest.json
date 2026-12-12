@@ -1,0 +1,83 @@
+{
+  "files": {
+    "knowledge/authority.md": {
+      "installed": "40f9712b5a57b2ac"
+    },
+    "knowledge/behaviour.md": {
+      "installed": "b88a9adae96b62eb"
+    },
+    "knowledge/boundaries.md": {
+      "installed": "089499473b522f25"
+    },
+    "knowledge/composition.md": {
+      "installed": "3b01e799b7c4ebe6"
+    },
+    "knowledge/contracts.md": {
+      "installed": "70113f759263efdf"
+    },
+    "knowledge/coupling.md": {
+      "installed": "495fbe5dbf8da9bc"
+    },
+    "knowledge/evolution.md": {
+      "installed": "8374f793d468f9ff"
+    },
+    "knowledge/failure.md": {
+      "installed": "5ea14613f91c1583"
+    },
+    "knowledge/lifecycle.md": {
+      "installed": "bf315991d1392b90"
+    },
+    "knowledge/ownership.md": {
+      "installed": "16d277db144841c9"
+    },
+    "knowledge/resources.md": {
+      "installed": "444cad24b9cbfac7"
+    },
+    "knowledge/state.md": {
+      "installed": "b3d6202be8ebf8e7"
+    },
+    "knowledge/trade-offs.md": {
+      "installed": "fc2a180812b03bc3"
+    },
+    "reference/annotations.md": {
+      "installed": "5bd3bf945715d04a"
+    },
+    "reference/cli.md": {
+      "installed": "a2a5a8ba54082fd2"
+    },
+    "reference/contracts.md": {
+      "installed": "5ff80225704109da"
+    },
+    "reference/policies.md": {
+      "installed": "c12e8eab824c1865"
+    },
+    "reference/proposals.md": {
+      "installed": "d913c37dd1d59287"
+    },
+    "reference/skills.md": {
+      "installed": "a4cf405a4d05f030"
+    },
+    "skills/locus-annotate/SKILL.md": {
+      "installed": "4709ea7f20798a83"
+    },
+    "skills/locus-critique/SKILL.md": {
+      "installed": "1bcf9c187d9255ea"
+    },
+    "skills/locus-design/SKILL.md": {
+      "installed": "5e3f7cb5cc4fc91e"
+    },
+    "skills/locus-discover/SKILL.md": {
+      "installed": "655dd9a15ea9fe35"
+    },
+    "skills/locus-evolve/SKILL.md": {
+      "installed": "c00cd1747136e0bc"
+    },
+    "skills/locus-verify/SKILL.md": {
+      "installed": "bb60ab3b4c1be3b3"
+    },
+    "skills/locus/SKILL.md": {
+      "installed": "716dc16039d41ecf"
+    }
+  },
+  "agents_block": "e5dc74a33f4ca765"
+}
