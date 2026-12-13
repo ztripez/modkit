@@ -1,0 +1,9 @@
+outcome = "retain"
+conclusion = """
+The core quickstart and both authoring examples passed as Rust 1.85
+doctests with the optional clap integration enabled. Documentation for all
+three 0.3.0 crates built with warnings denied. The guides now install the
+published dependencies and use versioned source links. Existing roles for
+scaffolding, packaging and loading cover the release without map changes.
+"""
+evidence = ["README.md", "CHANGELOG.md", "modkit-native/README.md", "modkit-tools/README.md", "modkit-tools/Cargo.toml"]

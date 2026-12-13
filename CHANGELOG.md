@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 — Unreleased
+## 0.3.0 — 2026-12-13
 
 - Add `modkit-tools` for Linux hosts. Generate a standalone Rust `cdylib`
   from the host's ABI, callback source, requirements and extra files.

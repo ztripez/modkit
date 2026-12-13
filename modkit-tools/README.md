@@ -4,10 +4,8 @@ Embed plugin authoring in a Rust application on Linux. Use `scaffold`, `pack`
 and `unpack` directly or enable the optional `clap` feature. The helpers
 never run Cargo, load plugins or contact a registry. Rust 1.85 is the minimum.
 
-For the 0.3 development checkout, add the crate from its directory.
-
 ```sh
-cargo add --path /path/to/modkit/modkit-tools
+cargo add modkit-tools@0.3
 ```
 
 ## Generate a Rust plugin
@@ -40,7 +38,7 @@ extern "C" fn value() -> u32 { 42 }
 ```
 
 For a larger interface, use `include_str!` to embed the same source file
-you compile into the host. See the [photo host](https://github.com/ztripez/modkit/blob/main/demo/photo/src/commands.rs).
+you compile into the host. See the [photo host](https://github.com/ztripez/modkit/blob/v0.3.0/demo/photo/src/commands.rs).
 Extra files can include binary data. Paths must be relative to the project
 and unique, including the generated files.
 
@@ -51,16 +49,21 @@ version defaults to `0.1.0`. Use an ASCII letter followed by letters,
 digits, underscores or hyphens for the project ID. The library for
 `counter-basic` is `libcounter_basic.so`.
 
-Build the project with `cargo build --release`. Until 0.3 is published,
-supply the ABI-only dependency with the external Cargo override shown in the
-[photo walkthrough](https://github.com/ztripez/modkit#generate-and-package-a-plugin).
-The generated files can then move independently of the original checkout.
+Build the project with `cargo build --release` in its directory. Cargo
+fetches the ABI-only `modkit-native` dependency from crates.io. The project
+can move independently of the host checkout. The
+[photo walkthrough](https://github.com/ztripez/modkit/tree/v0.3.0#generate-and-package-a-plugin)
+shows how to build, package and run a generated decoder.
 
 ## Add commands to an existing CLI
 
-Enable the `clap` feature on this crate and `derive` on your own `clap` 4
-dependency. Select the variants your host needs. These names refer to the
-same options used by the plain Rust functions.
+```sh
+cargo add modkit-tools@0.3 --features clap
+cargo add clap@4 --features derive
+```
+
+Select the variants your host needs. These names refer to the same options
+used by the plain Rust functions.
 
 ```rust
 # #[cfg(feature = "clap")]
