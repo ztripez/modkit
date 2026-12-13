@@ -1,0 +1,9 @@
+outcome = "retain"
+conclusion = """
+A Rust 1.85 client with no CLI dependency packed the 0.2 GIF sidecar and
+shared library. ORAS 1.4 read the tagged local manifest. The extracted files
+matched the originals, and the 0.2 photo host reported 320x80. Focused checks
+rejected a wrong target, changed bytes, a symlink and an ambiguous tag, and
+preserved an occupied destination. Existing Locus guidance covers these roles.
+"""
+evidence = ["modkit-native/src/manifest.rs", "modkit-native/src/loader.rs", "modkit-tools/src/oci.rs", "modkit-tools/src/oci/tests.rs"]

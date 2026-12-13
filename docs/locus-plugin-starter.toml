@@ -1,0 +1,10 @@
+outcome = "retain"
+conclusion = """
+A separate Rust 1.85 client used the library without clap to generate a
+counter.v1 plugin with a custom table and binary sample. The moved project
+built as a cdylib using the unpublished ABI crate through an external Cargo
+override. It exported modkit_plugin_v1. Focused checks covered the shared
+identity, path collisions and preservation of user edits. The existing
+contract and staging guidance was sufficient.
+"""
+evidence = ["modkit-tools/src/scaffold.rs", "modkit-tools/src/lib.rs", "modkit-native/src/manifest.rs", "modkit-native/src/abi.rs"]

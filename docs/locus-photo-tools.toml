@@ -1,0 +1,10 @@
+outcome = "retain"
+conclusion = """
+The Rust 1.85 photo host created a plugin, unpacked its OCI layout and
+reported 37x19 from a PNG using only storage-memory and decoder-png-size.
+ORAS copied the layout under a different tag. The prebuilt 0.2 host also
+read the dimensions with the extracted decoder. A separate host selected
+only new, and the guide examples compiled with and without clap. Existing
+Locus guidance covered the host's command and template responsibilities.
+"""
+evidence = ["demo/photo/src/commands.rs", "demo/photo/template/callbacks.rs", "demo/photo/src/main.rs", "modkit-tools/README.md", ".github/workflows/ci.yml"]

@@ -1,0 +1,37 @@
+[package]
+name = "modkit-tools"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+description = "Generate Rust plugins and exchange local OCI layouts for Modkit hosts"
+repository = "https://github.com/ztripez/modkit"
+documentation = "https://docs.rs/modkit-tools"
+readme = "README.md"
+include = ["/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[features]
+clap = ["dep:clap"]
+
+[package.metadata.docs.rs]
+features = ["clap"]
+
+[dependencies]
+clap = { version = "4", features = ["derive"], optional = true }
+modkit-native = { path = "../modkit-native", version = "0.3", default-features = false, features = ["manifest"] }
+rustix = { version = "1", features = ["fs"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3.20"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+must_use_candidate = "allow"

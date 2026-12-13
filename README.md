@@ -7,11 +7,15 @@ image decoders. Your application defines the types and decides when to use them.
 
 The `modkit` core has no dependencies and requires Rust 1.85 or newer.
 The optional `modkit-native` companion loads trusted local plugins.
+In the 0.3 development checkout, [`modkit-tools`](https://github.com/ztripez/modkit/tree/main/modkit-tools)
+lets a Linux host [generate and package plugins](#generate-and-package-a-plugin)
+from its own CLI.
 
 ## Quickstart
 
-Add the core to your application with `cargo add modkit@0.2`. If you're
-upgrading from 0.1, see the [migration notes](#migrating-from-01).
+For the published core, use `cargo add modkit@0.2`. For the development
+version, use `cargo add --path /path/to/modkit`. If you're upgrading from
+0.1, see the [migration notes](#migrating-from-01).
 
 In this example, two endpoint plugins use a shared URL prefix. The host adds
 the prefix provider last. Each endpoint declares that it needs the provider,
@@ -96,9 +100,9 @@ built-in decoders use sample data and fixed dimensions.
 
 ## Add GIF support without rebuilding the host
 
-To load native plugins in your application, run `cargo add modkit-native@0.2`.
-See the [companion crate](https://crates.io/crates/modkit-native/0.2.0) for
-the host and plugin dependencies.
+Pair the published core with `cargo add modkit-native@0.2`. For 0.3, use
+`cargo add --path /path/to/modkit/modkit-native`. Both versions use the
+same v1 entry point and local manifest format.
 
 The Linux example adds GIF support to an already compiled host. **Use only
 trusted libraries and directories.** Selecting a native plugin can run code
@@ -170,6 +174,51 @@ the C layout alone. The stateless callbacks borrow input bytes, write into
 caller-owned outputs and return status codes. They must be thread-safe and
 must never unwind across the boundary. All Rust trait objects, allocations
 and registry operations stay on their own side.
+
+## Generate and package a plugin
+
+The 0.3 photo host embeds its decoder ABI, a PNG header reader and a guide.
+It exposes three optional commands from
+[`modkit-tools`](https://github.com/ztripez/modkit/tree/main/modkit-tools).
+The following example uses a Linux x86-64 GNU target and `ImageMagick`.
+Start at the repository root.
+
+```sh
+work=$(mktemp -d)
+export CARGO_TARGET_DIR="$work/build"
+target=x86_64-unknown-linux-gnu
+cargo build -p modkit-photo
+photo="$CARGO_TARGET_DIR/debug/photo"
+
+"$photo" plugin new decoder-png-size --out "$work/project"
+cargo build --release --target "$target" --manifest-path "$work/project/Cargo.toml" \
+  --config "patch.crates-io.modkit-native.path=\"$PWD/modkit-native\""
+
+"$photo" plugin pack "$work/project/decoder-png-size.plugin.toml" \
+  --lib-dir "$CARGO_TARGET_DIR/$target/release" --target "$target" \
+  --tag demo --out "$work/layout"
+"$photo" plugin unpack "$work/layout" --tag demo --target "$target" --out "$work/plugins"
+
+magick -size 37x19 xc:tomato "$work/sample.png"
+"$photo" --plugins "$work/plugins" --list
+"$photo" --plugins "$work/plugins" --plan decoder-png-size
+"$photo" --plugins "$work/plugins" --enable decoder-png-size "$work/sample.png"
+```
+
+The generated project uses only the native ABI dependency. The Cargo
+override supplies the unpublished 0.3 crate from this checkout. The project
+itself contains no paths back to the host. Edit `src/callbacks.rs` there
+to implement another format.
+
+The same executable installs `storage-memory, decoder-png-size` and reports
+`37x19` from the PNG header. The fixed-size built-in PNG decoder stays
+unselected. The commands work locally without a registry or ORAS.
+Each writes to a new directory and preserves existing destinations.
+Unpacking checks the selected content and declared target. Only enable
+native code you trust.
+
+See the [host integration and OCI format](https://github.com/ztripez/modkit/blob/main/modkit-tools/README.md)
+for the Rust API, optional `clap` argument types and ORAS transfer commands.
 
 ## Services and extensions
 

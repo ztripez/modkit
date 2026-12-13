@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 — Unreleased
+
+- Add `modkit-tools` for Linux hosts. Generate a standalone Rust `cdylib`
+  from the host's ABI, callback source, requirements and extra files.
+- Pack a sidecar and shared library into a local OCI image layout. Unpack
+  a named reference after checking its target, filenames, sizes and digests.
+  Use ORAS separately for registry transfers.
+- Enable the optional `clap` feature to embed any combination of `new`,
+  `pack` and `unpack`. The photo host demonstrates all three with a PNG
+  dimension reader.
+- Read and write the same sidecar through `modkit-native`'s `manifest`
+  feature without enabling the loader. The v1 C ABI, 0.2 sidecar format
+  and dependency-free core are unchanged.
+
 ## 0.2.0 — 2026-12-13
 
 - List available plugins in a per-host `PluginRegistry`, select roots by ID,

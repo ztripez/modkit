@@ -16,10 +16,13 @@
 
 # @locus component: photo
 # @locus responsibility: Select storage and decoder plugins and use their capabilities to store sample photo records.
+# @locus responsibility: Supply the photo decoder template and select the plugin commands exposed by the host.
 # @locus depends: composition
 # @locus depends: registry
 # @locus depends: plugin_registry
 # @locus depends: native_loader
+# @locus depends: plugin_scaffold
+# @locus depends: plugin_oci
 # @locus boundary: example
 
 # @locus component: kernel_tests
@@ -43,6 +46,7 @@
 # @locus depends: plugin_registry
 # @locus depends: native_abi
 # @locus depends: composition
+# @locus depends: native_manifest
 # @locus boundary: native
 
 # @locus component: native_abi
@@ -58,3 +62,25 @@
 # @locus implements: native_abi
 # @locus depends: photo
 # @locus boundary: example
+
+# @locus component: native_manifest
+# @locus description: Shared metadata for native plugins independent of library loading.
+# @locus kind: contract
+# @locus responsibility: Define, parse and write the native plugin sidecar shared by hosts and tools.
+# @locus owns: native.sidecar
+# @locus boundary: native
+
+# @locus component: plugin_oci
+# @locus description: Local OCI image layout reader and writer with optional pack and unpack commands.
+# @locus responsibility: Pack and unpack a native plugin as a local OCI image layout.
+# @locus owns: tooling.oci_layout
+# @locus depends: native_manifest
+# @locus boundary: tooling
+
+# @locus component: plugin_scaffold
+# @locus description: Host-configured Rust starter with an optional new command.
+# @locus responsibility: Generate a standalone Rust plugin project from a host template and plugin identity.
+# @locus owns: tooling.project_generation
+# @locus depends: native_manifest
+# @locus depends: native_abi
+# @locus boundary: tooling

@@ -2,6 +2,7 @@
 // @locus depends: plugin_registry
 // @locus depends: native_abi
 // @locus depends: composition
+// @locus depends: native_manifest
 
 use std::ffi::{CStr, c_char};
 use std::fs;
@@ -9,21 +10,9 @@ use std::path::{Path, PathBuf};
 
 use libloading::Library;
 use modkit::{BoxError, BuildError, Installer, PluginDescriptor, PluginOrigin, PluginRegistry};
-use serde::Deserialize;
 
 use crate::abi::{ABI_VERSION, Entry, Export, Metadata};
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Manifest {
-    id: String,
-    version: String,
-    #[serde(default)]
-    requires: Vec<String>,
-    library: PathBuf,
-    abi: u32,
-    interface: String,
-}
+use crate::manifest::Manifest;
 
 /// A local registration read from a sidecar, with no open library.
 #[derive(Debug)]
@@ -61,8 +50,9 @@ pub fn discover(directory: impl AsRef<Path>) -> Result<Vec<NativePlugin>, BoxErr
     paths
         .into_iter()
         .map(|path| {
-            let manifest =
-                read_manifest(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+            let manifest = fs::read_to_string(&path)
+                .and_then(|text| Manifest::from_toml(&text))
+                .map_err(|error| format!("{}: {error}", path.display()))?;
             Ok(NativePlugin {
                 library: path.with_file_name(manifest.library),
                 abi: manifest.abi,
@@ -76,14 +66,6 @@ pub fn discover(directory: impl AsRef<Path>) -> Result<Vec<NativePlugin>, BoxErr
             })
         })
         .collect()
-}
-
-fn read_manifest(path: &Path) -> Result<Manifest, BoxError> {
-    let manifest: Manifest = toml::from_str(&fs::read_to_string(path)?)?;
-    if manifest.library.file_name() != Some(manifest.library.as_os_str()) {
-        return Err("library must be a filename next to the manifest".into());
-    }
-    Ok(manifest)
 }
 
 impl NativePlugin {

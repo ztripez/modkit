@@ -10,8 +10,10 @@ name = "photo"
 path = "src/main.rs"
 
 [dependencies]
+clap = { version = "4", features = ["derive"] }
 modkit = { path = "../.." }
 modkit-native = { path = "../../modkit-native" }
+modkit-tools = { path = "../../modkit-tools", features = ["clap"] }
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

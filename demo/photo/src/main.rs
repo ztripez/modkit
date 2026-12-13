@@ -6,6 +6,7 @@
 // @locus depends: plugin_registry
 // @locus depends: native_loader
 
+mod commands;
 #[path = "../../decoder.rs"]
 mod decoder;
 #[path = "../../../examples/photo/host.rs"]
@@ -68,6 +69,18 @@ fn adapt(module: Loaded<DecoderV1>) -> Result<Installer, BoxError> {
 }
 
 fn run(args: &[String]) -> Result<(), BoxError> {
+    if args.first().is_some_and(|arg| arg == "plugin") {
+        return Ok(commands::run(args)?);
+    }
+    if matches!(args, [flag] if flag == "-h" || flag == "--help") {
+        println!(
+            "Usage: photo [--plugins DIR] [--list | --plan IDS | --enable IDS [FILES...]]\n\
+             \u{20}      photo plugin <new|pack|unpack> [OPTIONS]\n\n\
+             Use comma-separated plugin IDs. Only load plugins from trusted directories.\n\
+             Run 'photo plugin --help' for plugin authoring commands."
+        );
+        return Ok(());
+    }
     let mut plugins = host::builtins()?;
     let args = match args {
         [flag, directory, rest @ ..] if flag == "--plugins" => {

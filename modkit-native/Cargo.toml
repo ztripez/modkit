@@ -1,6 +1,6 @@
 [package]
 name = "modkit-native"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -12,13 +12,14 @@ include = ["/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
 [features]
 default = ["host"]
-host = ["dep:modkit", "dep:libloading", "dep:serde", "dep:toml"]
+host = ["manifest", "dep:modkit", "dep:libloading"]
+manifest = ["dep:serde", "dep:toml"]
 
 [dependencies]
-modkit = { path = "..", version = "0.2", optional = true }
+modkit = { path = "..", version = "0.3", optional = true }
 libloading = { version = "0.8", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
-toml = { version = "1", default-features = false, features = ["parse", "serde", "std"], optional = true }
+toml = { version = "1", default-features = false, features = ["parse", "display", "serde", "std"], optional = true }
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -30,7 +30,9 @@ jobs:
           cargo clippy --workspace --all-targets -- -D warnings
           cargo doc --workspace --no-deps
       - name: Run integration tests and doctests
-        run: cargo test
+        run: |
+          cargo test
+          cargo test -p modkit-tools --no-default-features
       - name: Run the photo example
         run: cargo run --example photo
       - name: Load the GIF decoder into the prebuilt photo host
@@ -41,3 +43,17 @@ jobs:
           cp demo/decoder-gif/decoder-gif.plugin.toml target/debug/libdecoder_gif.so "$plugins/"
           base64 --decode <<< 'R0lGODlhEAAQAPAAAP9jRwAAACH5BAAAAAAALAAAAAAQABAAAAIOhI+py+0Po5y02ouzPgUAOw==' > "$plugins/small.gif"
           target/debug/photo --plugins "$plugins" --enable decoder-gif "$plugins/small.gif" | grep -F '(gif, 16x16)'
+      - name: Generate, package and run a native photo plugin
+        run: |
+          work=$(mktemp -d)
+          target=x86_64-unknown-linux-gnu
+          photo="${CARGO_TARGET_DIR:-target}/debug/photo"
+          "$photo" plugin new decoder-png-size --out "$work/project"
+          cargo build --release --manifest-path "$work/project/Cargo.toml" \
+            --config "patch.crates-io.modkit-native.path=\"$PWD/modkit-native\"" \
+            --target "$target" --target-dir "$work/build"
+          "$photo" plugin pack "$work/project/decoder-png-size.plugin.toml" \
+            --lib-dir "$work/build/$target/release" --target "$target" --tag demo --out "$work/layout"
+          "$photo" plugin unpack "$work/layout" --target "$target" --tag demo --out "$work/plugins"
+          base64 --decode <<< 'iVBORw0KGgoAAAANSUhEUgAAACUAAAATAQMAAAAtc1bwAAAAA1BMVEX/Y0e/iuVgAAAADElEQVQI12NgoDcAAAByAAHrnKPmAAAAAElFTkSuQmCC' > "$work/sample.png"
+          "$photo" --plugins "$work/plugins" --enable decoder-png-size "$work/sample.png" | grep -F '(png, 37x19)'
