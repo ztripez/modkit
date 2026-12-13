@@ -5,13 +5,14 @@ Each plugin can register a **service** with one provider, such as a storage
 backend, or add an **extension** alongside other implementations, such as
 image decoders. Your application defines the types and decides when to use them.
 
-Modkit has no dependencies and requires Rust 1.85 or newer.
+The `modkit` core has no dependencies and requires Rust 1.85 or newer.
+The optional `modkit-native` companion loads trusted local plugins.
 
 ## Quickstart
 
-```sh
-cargo add modkit@0.1.0
-```
+For the 0.2 development version, use `cargo add --path /path/to/modkit`
+from your application. The [0.1 release](https://crates.io/crates/modkit/0.1.0)
+supports the built-in builder shown below.
 
 In this example, two endpoint plugins use a shared URL prefix. The host adds
 the prefix provider last. Each endpoint declares that it needs the provider,
@@ -69,6 +70,104 @@ fn main() -> Result<(), BuildError> {
 }
 ```
 
+## Choose plugins by ID
+
+`PluginRegistry` holds the available plugins for one host. Use `list()` for
+an inventory sorted by ID and `get(id)` for a single descriptor. Planning
+consumes the inventory, visits the requested roots in order and includes
+their prerequisites once. Only the reachable graph must be complete.
+
+With the plugins above, `plugins.register(Api)?` and
+`plugins.register(Endpoint("users"))?` make both available. Calling
+`plugins.plan(["users"])?` selects `api` first. Inspect `plan.steps()` for
+the requested IDs and the plugins that require each step. `plan.build()?`
+prepares all selected installers before running any of them in that order.
+
+Try the built-in [photo host](https://github.com/ztripez/modkit/tree/main/examples/photo)
+from the checkout.
+
+```sh
+cargo run --example photo -- --list
+cargo run --example photo -- --plan decoder-png,decoder-jpeg
+cargo run --example photo -- --enable decoder-png
+```
+
+The last command installs only `storage-memory` and `decoder-png`. The two
+built-in decoders use sample data and fixed dimensions.
+
+## Add GIF support without rebuilding the host
+
+The Linux example adds GIF support to an already compiled host. **Use only
+trusted libraries and directories.** Selecting a native plugin can run code
+with the host's privileges as soon as the library opens, even before Modkit
+can inspect its interface. The compatibility checks provide no sandbox.
+
+From the repository root, build the host and copy just the manifest.
+
+```sh
+demo=$(mktemp -d)
+export CARGO_TARGET_DIR="$demo/target"
+plugins="$demo/plugins"
+mkdir "$plugins"
+cargo build -p modkit-photo
+photo="$CARGO_TARGET_DIR/debug/photo"
+cp demo/decoder-gif/decoder-gif.plugin.toml "$plugins/"
+"$photo" --plugins "$plugins" --list
+"$photo" --plugins "$plugins" --plan decoder-gif
+"$photo" --plugins "$plugins" --enable decoder-png
+```
+
+The list includes `decoder-gif`. Its plan shows `storage-memory` first.
+PNG works without a GIF library. Enabling GIF now would report the missing
+library with its ID and path.
+
+Build the plugin separately and run the same host again. These commands use
+`ImageMagick` to create two inputs. You can also supply your own GIF paths.
+
+```sh
+cargo build -p decoder-gif
+cp "$CARGO_TARGET_DIR/debug/libdecoder_gif.so" "$plugins/"
+magick -size 16x16 xc:tomato "$demo/small.gif"
+magick -size 320x80 xc:SteelBlue "$demo/wide.gif"
+"$photo" --plugins "$plugins" --enable decoder-gif "$demo/small.gif" "$demo/wide.gif"
+```
+
+The host installs `storage-memory, decoder-gif`, clones the decoder handles
+and drops the app before reading both files. The plugin reads the GIF logical
+screen dimensions (`16x16` and `320x80`). It does not decode pixels. Each
+adapter retains its library until the last handle drops. Remove the manifest
+and library to return to the three built-ins on the next launch.
+
+### Manifest and interface
+
+`modkit_native::discover` reads `*.plugin.toml` directly in the directory
+you supply. The library must be a filename beside the manifest. The registry
+rejects duplicate IDs and reports both origins.
+
+```toml
+id = "decoder-gif"
+version = "0.1.0"
+requires = ["storage-memory"]
+library = "libdecoder_gif.so"
+abi = 1
+interface = "photo.decoder.v1"
+```
+
+Selection uses exact IDs. `version` is informational. `abi` identifies the
+loader contract and `interface` identifies the application's function table.
+The host registers each manifest with an adapter using the unsafe
+`NativePlugin::register` API. Building a plan checks the selected libraries'
+`modkit_plugin_v1` exports, ABI versions, table sizes, IDs and interfaces
+before the first installer runs.
+
+The host and plugin share the
+[decoder contract](https://github.com/ztripez/modkit/blob/main/demo/decoder.rs).
+Use `modkit-native` with `default-features = false` on the plugin side for
+the C layout alone. The stateless callbacks borrow input bytes, write into
+caller-owned outputs and return status codes. They must be thread-safe and
+must never unwind across the boundary. All Rust trait objects, allocations
+and registry operations stay on their own side.
+
 ## Services and extensions
 
 | What the application needs | During installation | On the built application |
@@ -82,17 +181,12 @@ register and look up the same trait object type, for example
 `registry.provide::<dyn Storage>(Arc::new(MemoryStorage))?` and
 `app.service::<dyn Storage>()`. Each interface must be `Send + Sync + 'static`.
 
-The [photo example](https://github.com/ztripez/modkit/blob/v0.1.0/examples/photo.rs)
-combines an in-memory storage service with JPEG and PNG decoder extensions.
-Run `cargo run --example photo` from the repository to see the installation order
-and the two records it stores. The decoders use sample data and fixed dimensions.
-
 ## Installation and lifetime
 
-1. The host passes statically linked plugins to `AppBuilder::with`.
-   [`AppBuilder::build`](https://docs.rs/modkit/0.1.0/modkit/struct.AppBuilder.html#method.build)
-   checks for duplicate IDs, missing prerequisites, and cycles before any plugin runs.
-2. Modkit traverses plugins in registration order, visiting each plugin's
+1. The builder treats every registered plugin as a root. The registry lets
+   the host select roots. Both paths reject duplicate IDs, missing prerequisites
+   and cycles before any installer runs.
+2. Modkit traverses plugins in root order, visiting each plugin's
    prerequisites first. `Plugin::requires` guarantees installation order by
    ID. A prerequisite can finish without providing a particular service, so
    installers should check the services they need.
@@ -104,15 +198,24 @@ and the two records it stores. The decoders use sample data and fixed dimensions
    immutable registry. Registered values live as long as the application or
    another `Arc` owner holds them.
 
-The host runs the registered capabilities. Modkit has no dynamic library
-loader, background threads, or async runtime. Installation order gives
+The host runs the registered capabilities. The core has no background
+threads or async runtime. Installation order gives
 extensions a predictable order without assigning runtime priority.
+
+## Migrating from 0.1
+
+Built-in `impl Plugin` and `AppBuilder::with` syntax is unchanged. IDs and
+requirements are read once at registration. `App::installed()` now returns
+`&[String]`. Provider IDs and IDs in build errors are owned strings.
+Use `id.as_str()` when matching a string literal, and `..` to ignore the
+new origins on `DuplicatePlugin` and path on `MissingDependency`. Exhaustive
+matches must handle `UnknownPlugin` and `PrepareFailed` too.
 
 ## Links
 
-[API documentation](https://docs.rs/modkit/0.1.0/modkit/) ·
+[Published API documentation](https://docs.rs/modkit/) ·
 [Source](https://github.com/ztripez/modkit) ·
-[Changelog](https://github.com/ztripez/modkit/blob/v0.1.0/CHANGELOG.md)
+[Changelog](https://github.com/ztripez/modkit/blob/main/CHANGELOG.md)
 
 Modkit is available under either the [MIT license](https://github.com/ztripez/modkit/blob/v0.1.0/LICENSE-MIT)
 or the [Apache License 2.0](https://github.com/ztripez/modkit/blob/v0.1.0/LICENSE-APACHE),

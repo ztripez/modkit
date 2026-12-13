@@ -1,0 +1,9 @@
+outcome = "retain"
+conclusion = """
+With only the GIF sidecar in the selected directory, the Rust 1.85 host
+listed the local entry with three built-ins, planned storage before GIF
+and ran PNG. Selecting GIF reported the missing library with the plugin ID
+and its absolute path. The current Locus contract distinguishes the loader,
+the C interface and the photo adapter without a new project-specific rule.
+"""
+evidence = ["modkit-native/src/loader.rs", "modkit-native/src/abi.rs", "demo/decoder.rs", "demo/photo/src/main.rs"]

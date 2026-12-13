@@ -18,10 +18,43 @@
 # @locus responsibility: Select storage and decoder plugins and use their capabilities to store sample photo records.
 # @locus depends: composition
 # @locus depends: registry
+# @locus depends: plugin_registry
+# @locus depends: native_loader
 # @locus boundary: example
 
 # @locus component: kernel_tests
 # @locus responsibility: Exercise installation order, failure handling, lifetimes and application isolation via the public API.
 # @locus depends: composition
 # @locus depends: registry
+# @locus depends: plugin_registry
 # @locus boundary: tests
+
+# @locus component: plugin_registry
+# @locus description: Host-local inventory of plugin descriptors and deferred installers.
+# @locus responsibility: Index available plugins per host and pass selected roots to composition.
+# @locus owns: plugin.inventory
+# @locus depends: composition
+# @locus boundary: kernel
+
+# @locus component: native_loader
+# @locus description: Optional companion for local discovery and trusted native libraries.
+# @locus responsibility: Discover local manifests, validate selected libraries and retain them for live adapters.
+# @locus owns: native.library_lifetime
+# @locus depends: plugin_registry
+# @locus depends: native_abi
+# @locus depends: composition
+# @locus boundary: native
+
+# @locus component: native_abi
+# @locus description: Shared binary interface independent of the Rust registry.
+# @locus kind: contract
+# @locus responsibility: Define the versioned C entry point and the data ownership rules shared by host and plugin.
+# @locus owns: native.entry_contract
+# @locus boundary: native
+
+# @locus component: gif_plugin
+# @locus description: Independently compiled photo decoder for the native example.
+# @locus responsibility: Read GIF canvas dimensions in a separately built native plugin.
+# @locus implements: native_abi
+# @locus depends: photo
+# @locus boundary: example

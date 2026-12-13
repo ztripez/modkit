@@ -3,13 +3,14 @@
 // @locus component: kernel_tests
 // @locus depends: composition
 // @locus depends: registry
+// @locus depends: plugin_registry
 
 use std::error::Error;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
-use modkit::{App, AppBuilder, BuildError, Plugin, PluginResult, Registry};
+use modkit::{App, AppBuilder, BuildError, Plugin, PluginRegistry, PluginResult, Registry};
 
 trait Storage: Send + Sync {
     fn kind(&self) -> &'static str;
@@ -183,7 +184,7 @@ fn rejects_duplicate_plugin_ids() {
         .build();
 
     match err {
-        Err(BuildError::DuplicatePlugin { id }) => assert_eq!(id, "dup"),
+        Err(BuildError::DuplicatePlugin { id, .. }) => assert_eq!(id, "dup"),
         other => panic!("expected DuplicatePlugin, got {other:?}"),
     }
 }
@@ -198,7 +199,9 @@ fn rejects_missing_dependency() {
         .build();
 
     match err {
-        Err(BuildError::MissingDependency { plugin, dependency }) => {
+        Err(BuildError::MissingDependency {
+            plugin, dependency, ..
+        }) => {
             assert_eq!(plugin, "decoder");
             assert_eq!(dependency, "storage");
         }
@@ -618,4 +621,83 @@ fn empty_app_and_boxed_plugins_work_and_app_is_send_sync() {
         app.service::<dyn Storage>().map(|svc| svc.kind()),
         Some("boxed")
     );
+}
+
+#[test]
+fn plans_only_reachable_plugins_in_root_order() -> Result<(), BuildError> {
+    let mut plugins = PluginRegistry::new();
+    for (id, deps) in [
+        ("other", &["absent"][..]),
+        ("storage", &[]),
+        ("jpeg", &["storage"]),
+        ("png", &["storage"]),
+    ] {
+        plugins.register(NoopPlugin { id, deps })?;
+    }
+    assert_eq!(
+        plugins.list().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+        ["jpeg", "other", "png", "storage"]
+    );
+    let plan = plugins.plan(["png", "jpeg", "png"])?;
+    let steps: Vec<_> = plan.steps().collect();
+    assert_eq!(steps[0].required_by, ["png", "jpeg"]);
+    assert!(!steps[0].requested);
+    assert!(steps[1].requested);
+    let order: Vec<_> = steps
+        .iter()
+        .map(|step| step.descriptor.id.clone())
+        .collect();
+    assert_eq!(order, ["storage", "png", "jpeg"]);
+    assert_eq!(plan.build()?.installed(), order);
+    Ok(())
+}
+
+#[test]
+fn selection_reports_unknown_roots_and_missing_dependency_paths() -> Result<(), BuildError> {
+    assert!(matches!(PluginRegistry::new().plan(["unknown"]),
+        Err(BuildError::UnknownPlugin { id }) if id == "unknown"));
+    let mut plugins = PluginRegistry::new();
+    plugins.register(NoopPlugin {
+        id: "host",
+        deps: &["decoder"],
+    })?;
+    plugins.register(NoopPlugin {
+        id: "decoder",
+        deps: &["storage"],
+    })?;
+    assert!(matches!(plugins.plan(["host"]),
+        Err(BuildError::MissingDependency { path, .. }) if path == ["host", "decoder", "storage"]));
+    Ok(())
+}
+
+#[test]
+fn preparation_failure_precedes_even_the_prerequisite_installer() -> Result<(), BuildError> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let mut plugins = PluginRegistry::new();
+    plugins.register(SideEffectPlugin {
+        external_log: Arc::clone(&log),
+        registered_weak: Arc::new(Mutex::new(None)),
+    })?;
+    let prepared = Arc::new(AtomicBool::new(false));
+    let observed = Arc::clone(&prepared);
+    plugins.register_deferred(
+        modkit::PluginDescriptor {
+            id: "local".into(),
+            requires: vec!["side-effect".into()],
+            version: None,
+            origin: modkit::PluginOrigin::Local("local.toml".into()),
+        },
+        move |_| {
+            observed.store(true, Ordering::SeqCst);
+            Err("incompatible interface".into())
+        },
+    )?;
+    let plan = plugins.plan(["local"])?;
+    assert!(!prepared.load(Ordering::SeqCst));
+    assert!(
+        matches!(plan.build(), Err(BuildError::PrepareFailed { plugin, .. }) if plugin == "local")
+    );
+    assert!(prepared.load(Ordering::SeqCst));
+    assert!(log.lock().is_ok_and(|events| events.is_empty()));
+    Ok(())
 }

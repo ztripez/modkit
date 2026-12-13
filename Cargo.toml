@@ -1,6 +1,11 @@
+[workspace]
+members = ["modkit-native", "demo/photo", "demo/decoder-gif"]
+default-members = ["."]
+resolver = "3"
+
 [package]
 name = "modkit"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -13,6 +18,7 @@ categories = ["rust-patterns"]
 include = [
     "/src/**",
     "/examples/photo.rs",
+    "/examples/photo/host.rs",
     "/tests/plugin_kernel.rs",
     "/README.md",
     "/CHANGELOG.md",

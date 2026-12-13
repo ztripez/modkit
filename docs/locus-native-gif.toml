@@ -1,0 +1,11 @@
+outcome = "retain"
+conclusion = """
+The same Linux host that listed the manifest without a library installed
+storage-memory and decoder-gif after a separate plugin build. Its cloned
+decoder read 16x16 and 320x80 after the app was dropped, matching the two
+GIF files. A temporary ABI 2 library with callback tracing failed at the ABI
+check without invoking either callback. Removing the plugin restored the
+three built-ins on the next launch. The existing contract and lifetime
+guidance covered this work.
+"""
+evidence = ["demo/decoder-gif/src/lib.rs", "demo/decoder-gif/decoder-gif.plugin.toml", "demo/photo/src/main.rs", "examples/photo/host.rs", ".github/workflows/ci.yml"]

@@ -4,14 +4,14 @@ exclude = ["target/**", ".git/**", "node_modules/**", "vendor/**", ".venv/**", "
 
 [contract]
 map = "architecture.locus"
-sources = ["src/**", "examples/**", "tests/**"]
+sources = ["src/**", "examples/**", "tests/**", "modkit-native/src/**", "demo/**/*.rs", "demo/**/*.plugin.toml"]
 
 [observation]
 rust_entry = "src/lib.rs"
 
 [dependency_coverage]
 status = "partial"
-scope = "Plugin installation and capability lookup in the library, photo example and integration tests. The Rust observer follows the library crate only."
+scope = "Plugin selection, installation and capability lookup in the core, companion, examples and integration tests. The Rust observer follows the core crate only."
 
 [[dependency]]
 from = "composition"
@@ -40,5 +40,59 @@ endorsement = "unreviewed"
 [[dependency]]
 from = "kernel_tests"
 to = "registry"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "plugin_registry"
+to = "composition"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "photo"
+to = "plugin_registry"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "kernel_tests"
+to = "plugin_registry"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "native_loader"
+to = "plugin_registry"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "native_loader"
+to = "native_abi"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "native_loader"
+to = "composition"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "photo"
+to = "native_loader"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "gif_plugin"
+to = "native_abi"
+origin = "observed"
+endorsement = "unreviewed"
+
+[[dependency]]
+from = "gif_plugin"
+to = "photo"
 origin = "observed"
 endorsement = "unreviewed"

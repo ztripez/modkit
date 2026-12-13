@@ -1,0 +1,17 @@
+[package]
+name = "modkit-photo"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[[bin]]
+name = "photo"
+path = "src/main.rs"
+
+[dependencies]
+modkit = { path = "../.." }
+modkit-native = { path = "../../modkit-native" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

@@ -1,12 +1,18 @@
 #![doc = include_str!("../README.md")]
 
+mod composition;
+mod plugin_registry;
+
 use std::any::{Any, TypeId, type_name};
 use std::collections::HashMap;
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
-/// Boxed error type returned by [`Plugin::install`].
+pub use composition::{InstallPlan, Installer, PlannedPlugin, PluginDescriptor, PluginOrigin};
+pub use plugin_registry::PluginRegistry;
+
+/// Error returned by a plugin during preparation or installation.
 pub type BoxError = Box<dyn Error + Send + Sync + 'static>;
 
 /// Result returned by [`Plugin::install`].
@@ -15,7 +21,8 @@ pub type PluginResult = Result<(), BoxError>;
 /// A statically linked capability installer.
 ///
 /// Plugins are constructed by the host with any required configuration and
-/// passed to [`AppBuilder::with`]. Their [`Plugin::install`] method registers
+/// passed to [`AppBuilder::with`] or [`PluginRegistry::register`].
+/// Their [`Plugin::install`] method registers
 /// singleton services and/or multi-provider extensions into [`Registry`].
 ///
 /// Plugin installer values are dropped when [`AppBuilder::build`] returns; any
@@ -68,9 +75,9 @@ pub struct DuplicateServiceError {
     /// Type name of the duplicated singleton service interface.
     pub service: &'static str,
     /// ID of the plugin that attempted the duplicate registration.
-    pub plugin: &'static str,
+    pub plugin: String,
     /// ID of the plugin that originally registered the service.
-    pub existing_plugin: &'static str,
+    pub existing_plugin: String,
 }
 
 impl fmt::Display for DuplicateServiceError {
@@ -85,41 +92,58 @@ impl fmt::Display for DuplicateServiceError {
 
 impl Error for DuplicateServiceError {}
 
-/// Errors that can occur while validating or installing plugins in
-/// [`AppBuilder::build`].
+/// Errors during registration, selection, preparation and installation.
 #[derive(Debug)]
 pub enum BuildError {
     /// Two plugins were registered with the same ID.
     DuplicatePlugin {
         /// The duplicated plugin ID.
-        id: &'static str,
+        id: String,
+        /// Origin of the first registration.
+        existing: PluginOrigin,
+        /// Origin of the rejected registration.
+        duplicate: PluginOrigin,
+    },
+    /// A selected root ID does not exist in this inventory.
+    UnknownPlugin {
+        /// Requested ID.
+        id: String,
     },
     /// A plugin required a dependency ID that was not registered.
     MissingDependency {
         /// ID of the plugin declaring the missing dependency.
-        plugin: &'static str,
+        plugin: String,
         /// ID of the absent prerequisite plugin.
-        dependency: &'static str,
+        dependency: String,
+        /// IDs from the requested root through the missing dependency.
+        path: Vec<String>,
     },
     /// A dependency cycle exists among registered plugins.
     DependencyCycle {
         /// Ordered plugin IDs forming the cycle, ending with the repeated ID.
-        cycle: Vec<&'static str>,
+        cycle: Vec<String>,
     },
     /// A plugin attempted to register a singleton service type that was already
     /// provided by an earlier plugin.
     DuplicateService {
         /// ID of the plugin that attempted the duplicate registration.
-        plugin: &'static str,
+        plugin: String,
         /// ID of the plugin that originally provided the service.
-        existing_plugin: &'static str,
+        existing_plugin: String,
         /// Type name of the duplicated singleton service interface.
         service: &'static str,
+    },
+    /// Preparing a selected plugin failed before any installers ran.
+    PrepareFailed {
+        /// ID of the plugin that failed to prepare.
+        plugin: String,
+        /// Underlying preparation error.
+        source: BoxError,
     },
     /// A plugin's [`Plugin::install`] method returned an error.
     InstallFailed {
         /// ID of the plugin whose installation failed.
-        plugin: &'static str,
+        plugin: String,
         /// Underlying error returned by [`Plugin::install`].
         source: BoxError,
     },
@@ -128,11 +152,21 @@ pub enum BuildError {
 impl fmt::Display for BuildError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DuplicatePlugin { id } => write!(f, "duplicate plugin id `{id}`"),
-            Self::MissingDependency { plugin, dependency } => {
+            Self::DuplicatePlugin {
+                id,
+                existing,
+                duplicate,
+            } => write!(f, "duplicate plugin id `{id}`: {existing} and {duplicate}"),
+            Self::UnknownPlugin { id } => write!(f, "unknown plugin `{id}`"),
+            Self::MissingDependency {
+                plugin,
+                dependency,
+                path,
+            } => {
                 write!(
                     f,
-                    "plugin `{plugin}` requires missing plugin `{dependency}`"
+                    "plugin `{plugin}` requires missing plugin `{dependency}` ({})",
+                    path.join(" -> ")
                 )
             }
             Self::DependencyCycle { cycle } => {
@@ -150,6 +184,9 @@ impl fmt::Display for BuildError {
                 f,
                 "duplicate singleton service `{service}`: already provided by plugin `{existing_plugin}`, re-registered by plugin `{plugin}`"
             ),
+            Self::PrepareFailed { plugin, source } => {
+                write!(f, "plugin `{plugin}` failed to prepare: {source}")
+            }
             Self::InstallFailed { plugin, source } => {
                 write!(f, "plugin `{plugin}` failed to install: {source}")
             }
@@ -160,8 +197,11 @@ impl fmt::Display for BuildError {
 impl Error for BuildError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::InstallFailed { source, .. } => Some(source.as_ref()),
+            Self::PrepareFailed { source, .. } | Self::InstallFailed { source, .. } => {
+                Some(source.as_ref())
+            }
             Self::DuplicatePlugin { .. }
+            | Self::UnknownPlugin { .. }
             | Self::MissingDependency { .. }
             | Self::DependencyCycle { .. }
             | Self::DuplicateService { .. } => None,
@@ -170,7 +210,7 @@ impl Error for BuildError {
 }
 
 struct ServiceEntry {
-    provider: &'static str,
+    provider: String,
     value: Box<dyn Any + Send + Sync>,
 }
 
@@ -184,7 +224,7 @@ struct ServiceEntry {
 /// [`Registry::service`] / [`Registry::extensions`] to inspect capabilities
 /// registered by previously installed plugins.
 pub struct Registry {
-    current_plugin: &'static str,
+    current_plugin: String,
     services: HashMap<TypeId, ServiceEntry>,
     extensions: HashMap<TypeId, Box<dyn Any + Send + Sync>>,
 }
@@ -201,14 +241,14 @@ impl fmt::Debug for Registry {
 impl Registry {
     pub(crate) fn new() -> Self {
         Self {
-            current_plugin: "<unknown>",
+            current_plugin: String::new(),
             services: HashMap::new(),
             extensions: HashMap::new(),
         }
     }
 
-    pub(crate) fn set_current_plugin(&mut self, plugin: &'static str) {
-        self.current_plugin = plugin;
+    pub(crate) fn set_current_plugin(&mut self, plugin: &str) {
+        plugin.clone_into(&mut self.current_plugin);
     }
 
     /// Registers a singleton service for interface type `T`.
@@ -227,14 +267,14 @@ impl Registry {
         if let Some(existing) = self.services.get(&type_id) {
             return Err(DuplicateServiceError {
                 service: type_name::<T>(),
-                plugin: self.current_plugin,
-                existing_plugin: existing.provider,
+                plugin: self.current_plugin.clone(),
+                existing_plugin: existing.provider.clone(),
             });
         }
         self.services.insert(
             type_id,
             ServiceEntry {
-                provider: self.current_plugin,
+                provider: self.current_plugin.clone(),
                 value: Box::new(service),
             },
         );
@@ -280,12 +320,12 @@ impl Registry {
 /// dependency graph, and installs them into an immutable [`App`].
 #[derive(Default)]
 pub struct AppBuilder {
-    plugins: Vec<Box<dyn Plugin>>,
+    plugins: Vec<composition::Registration>,
 }
 
 impl fmt::Debug for AppBuilder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let ids: Vec<&'static str> = self.plugins.iter().map(Plugin::id).collect();
+        let ids: Vec<_> = self.plugins.iter().map(|p| &p.descriptor.id).collect();
         f.debug_struct("AppBuilder").field("plugins", &ids).finish()
     }
 }
@@ -302,7 +342,8 @@ impl AppBuilder {
     /// plugins.
     #[must_use]
     pub fn with<P: Plugin + 'static>(mut self, plugin: P) -> Self {
-        self.plugins.push(Box::new(plugin));
+        self.plugins
+            .push(composition::Registration::builtin(plugin));
         self
     }
 
@@ -322,34 +363,13 @@ impl AppBuilder {
     /// - [`BuildError::InstallFailed`] if a plugin's [`Plugin::install`]
     ///   returns any other error.
     pub fn build(self) -> Result<App, BuildError> {
-        let order = resolve_order(&self.plugins)?;
-        let mut registry = Registry::new();
-        let mut installed = Vec::with_capacity(order.len());
-
-        for idx in order {
-            let plugin = &self.plugins[idx];
-            let plugin_id = plugin.id();
-            registry.set_current_plugin(plugin_id);
-            if let Err(err) = plugin.install(&mut registry) {
-                return match err.downcast::<DuplicateServiceError>() {
-                    Ok(dup) => Err(BuildError::DuplicateService {
-                        plugin: dup.plugin,
-                        existing_plugin: dup.existing_plugin,
-                        service: dup.service,
-                    }),
-                    Err(source) => Err(BuildError::InstallFailed {
-                        plugin: plugin_id,
-                        source,
-                    }),
-                };
-            }
-            installed.push(plugin_id);
+        let mut entries = composition::Entries::new();
+        let mut roots = Vec::with_capacity(self.plugins.len());
+        for entry in self.plugins {
+            roots.push(entry.descriptor.id.clone());
+            entry.insert(&mut entries)?;
         }
-
-        Ok(App {
-            registry,
-            installed,
-        })
+        composition::resolve(entries, roots)?.build()
     }
 }
 
@@ -359,7 +379,7 @@ impl AppBuilder {
 /// them alive independently of the plugin installers that created them.
 pub struct App {
     registry: Registry,
-    installed: Vec<&'static str>,
+    installed: Vec<String>,
 }
 
 impl fmt::Debug for App {
@@ -385,92 +405,7 @@ impl App {
 
     /// Returns the IDs of all installed plugins in the exact order they
     /// completed installation.
-    pub fn installed(&self) -> &[&'static str] {
+    pub fn installed(&self) -> &[String] {
         &self.installed
     }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum VisitState {
-    Unvisited,
-    Visiting,
-    Visited,
-}
-
-fn resolve_order(plugins: &[Box<dyn Plugin>]) -> Result<Vec<usize>, BuildError> {
-    let mut index_by_id = HashMap::with_capacity(plugins.len());
-    for (idx, plugin) in plugins.iter().enumerate() {
-        let id = plugin.id();
-        if index_by_id.insert(id, idx).is_some() {
-            return Err(BuildError::DuplicatePlugin { id });
-        }
-    }
-
-    for plugin in plugins {
-        let plugin_id = plugin.id();
-        for &dependency in plugin.requires() {
-            if !index_by_id.contains_key(dependency) {
-                return Err(BuildError::MissingDependency {
-                    plugin: plugin_id,
-                    dependency,
-                });
-            }
-        }
-    }
-
-    let mut state = vec![VisitState::Unvisited; plugins.len()];
-    let mut stack = Vec::with_capacity(plugins.len());
-    let mut order = Vec::with_capacity(plugins.len());
-
-    for idx in 0..plugins.len() {
-        if state[idx] == VisitState::Unvisited {
-            visit(
-                idx,
-                plugins,
-                &index_by_id,
-                &mut state,
-                &mut stack,
-                &mut order,
-            )?;
-        }
-    }
-
-    Ok(order)
-}
-
-fn visit(
-    idx: usize,
-    plugins: &[Box<dyn Plugin>],
-    index_by_id: &HashMap<&'static str, usize>,
-    state: &mut [VisitState],
-    stack: &mut Vec<usize>,
-    order: &mut Vec<usize>,
-) -> Result<(), BuildError> {
-    state[idx] = VisitState::Visiting;
-    stack.push(idx);
-
-    for &dep_id in plugins[idx].requires() {
-        if let Some(&dep_idx) = index_by_id.get(dep_id) {
-            match state[dep_idx] {
-                VisitState::Visited => {}
-                VisitState::Visiting => {
-                    let cycle_start = stack.iter().position(|&item| item == dep_idx).unwrap_or(0);
-                    let mut cycle: Vec<&'static str> = stack[cycle_start..]
-                        .iter()
-                        .map(|&item| plugins[item].id())
-                        .collect();
-                    cycle.push(dep_id);
-                    return Err(BuildError::DependencyCycle { cycle });
-                }
-                VisitState::Unvisited => {
-                    visit(dep_idx, plugins, index_by_id, state, stack, order)?;
-                }
-            }
-        }
-    }
-
-    stack.pop();
-    state[idx] = VisitState::Visited;
-    order.push(idx);
-    Ok(())
 }

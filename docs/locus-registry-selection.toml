@@ -1,0 +1,9 @@
+outcome = "retain"
+conclusion = """
+The Rust 1.85 photo host installed storage-memory and decoder-png for the PNG
+selection. Selecting both decoders reported one shared prerequisite. The
+focused tests exercised the same resolver for missing IDs and cycles and
+confirmed that a failed preparation prevented the prerequisite installer
+from running. The existing Locus guidance covers these roles.
+"""
+evidence = ["src/composition.rs", "src/plugin_registry.rs", "examples/photo/host.rs", "tests/plugin_kernel.rs"]

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 — Unreleased
+
+- List available plugins in a per-host `PluginRegistry`, select roots by ID,
+  inspect their prerequisites and build the same plan.
+- Discover trusted local plugins with the optional `modkit-native` companion.
+  The Linux photo example loads a separately compiled GIF decoder through
+  the versioned C interface.
+- Plugin IDs in `App::installed()`, provider diagnostics and build errors are
+  now owned strings. `DuplicatePlugin` includes both origins and
+  `MissingDependency` includes the path. Handle the new `UnknownPlugin` and
+  `PrepareFailed` variants in exhaustive matches. Existing built-in `Plugin`
+  implementations and `AppBuilder::with` calls keep their syntax.
+
 ## 0.1.0 — 2026-12-12
 
 Modkit's first release lets a Rust application choose its plugins at startup

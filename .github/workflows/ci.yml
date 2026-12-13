@@ -27,9 +27,17 @@ jobs:
         run: |
           rustup component add rustfmt clippy
           cargo fmt --all -- --check
-          cargo clippy --all-targets -- -D warnings
-          cargo doc --no-deps
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo doc --workspace --no-deps
       - name: Run integration tests and doctests
         run: cargo test
       - name: Run the photo example
         run: cargo run --example photo
+      - name: Load the GIF decoder into the prebuilt photo host
+        run: |
+          cargo build -p modkit-photo
+          cargo build -p decoder-gif
+          plugins=$(mktemp -d)
+          cp demo/decoder-gif/decoder-gif.plugin.toml target/debug/libdecoder_gif.so "$plugins/"
+          base64 --decode <<< 'R0lGODlhEAAQAPAAAP9jRwAAACH5BAAAAAAALAAAAAAQABAAAAIOhI+py+0Po5y02ouzPgUAOw==' > "$plugins/small.gif"
+          target/debug/photo --plugins "$plugins" --enable decoder-gif "$plugins/small.gif" | grep -F '(gif, 16x16)'

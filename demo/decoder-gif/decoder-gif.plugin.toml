@@ -1,0 +1,8 @@
+# @locus component: gif_plugin
+
+id = "decoder-gif"
+version = "0.1.0"
+requires = ["storage-memory"]
+library = "libdecoder_gif.so"
+abi = 1
+interface = "photo.decoder.v1"
