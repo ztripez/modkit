@@ -1,0 +1,9 @@
+outcome = "retain"
+conclusion = """
+The publication dry run built modkit and modkit-native 0.2.0 from their
+archives, including the companion against the packaged core. The core README
+quickstart passed as a Rust 1.85 doctest from the unpacked crate. Both sets
+of API docs built with warnings denied. The existing composition and loader
+roles cover the released interfaces without any change to the map or policy.
+"""
+evidence = ["README.md", "CHANGELOG.md", "Cargo.toml", "modkit-native/Cargo.toml", "modkit-native/README.md"]

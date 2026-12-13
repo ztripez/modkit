@@ -10,9 +10,8 @@ The optional `modkit-native` companion loads trusted local plugins.
 
 ## Quickstart
 
-For the 0.2 development version, use `cargo add --path /path/to/modkit`
-from your application. The [0.1 release](https://crates.io/crates/modkit/0.1.0)
-supports the built-in builder shown below.
+Add the core to your application with `cargo add modkit@0.2`. If you're
+upgrading from 0.1, see the [migration notes](#migrating-from-01).
 
 In this example, two endpoint plugins use a shared URL prefix. The host adds
 the prefix provider last. Each endpoint declares that it needs the provider,
@@ -83,8 +82,8 @@ With the plugins above, `plugins.register(Api)?` and
 the requested IDs and the plugins that require each step. `plan.build()?`
 prepares all selected installers before running any of them in that order.
 
-Try the built-in [photo host](https://github.com/ztripez/modkit/tree/main/examples/photo)
-from the checkout.
+Try the built-in [photo host](https://github.com/ztripez/modkit/tree/v0.2.0/examples/photo)
+from the [0.2.0 source checkout](https://github.com/ztripez/modkit/tree/v0.2.0).
 
 ```sh
 cargo run --example photo -- --list
@@ -96,6 +95,10 @@ The last command installs only `storage-memory` and `decoder-png`. The two
 built-in decoders use sample data and fixed dimensions.
 
 ## Add GIF support without rebuilding the host
+
+To load native plugins in your application, run `cargo add modkit-native@0.2`.
+See the [companion crate](https://crates.io/crates/modkit-native/0.2.0) for
+the host and plugin dependencies.
 
 The Linux example adds GIF support to an already compiled host. **Use only
 trusted libraries and directories.** Selecting a native plugin can run code
@@ -161,7 +164,7 @@ The host registers each manifest with an adapter using the unsafe
 before the first installer runs.
 
 The host and plugin share the
-[decoder contract](https://github.com/ztripez/modkit/blob/main/demo/decoder.rs).
+[decoder contract](https://github.com/ztripez/modkit/blob/v0.2.0/demo/decoder.rs).
 Use `modkit-native` with `default-features = false` on the plugin side for
 the C layout alone. The stateless callbacks borrow input bytes, write into
 caller-owned outputs and return status codes. They must be thread-safe and
@@ -213,10 +216,11 @@ matches must handle `UnknownPlugin` and `PrepareFailed` too.
 
 ## Links
 
-[Published API documentation](https://docs.rs/modkit/) ·
+[Core API](https://docs.rs/modkit/0.2.0/modkit/) ·
+[Native API](https://docs.rs/modkit-native/0.2.0/modkit_native/) ·
 [Source](https://github.com/ztripez/modkit) ·
-[Changelog](https://github.com/ztripez/modkit/blob/main/CHANGELOG.md)
+[Changelog](https://github.com/ztripez/modkit/blob/v0.2.0/CHANGELOG.md)
 
-Modkit is available under either the [MIT license](https://github.com/ztripez/modkit/blob/v0.1.0/LICENSE-MIT)
-or the [Apache License 2.0](https://github.com/ztripez/modkit/blob/v0.1.0/LICENSE-APACHE),
+Modkit is available under either the [MIT license](https://github.com/ztripez/modkit/blob/v0.2.0/LICENSE-MIT)
+or the [Apache License 2.0](https://github.com/ztripez/modkit/blob/v0.2.0/LICENSE-APACHE),
 at your option.

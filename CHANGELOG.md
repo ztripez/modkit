@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — Unreleased
+## 0.2.0 — 2026-12-13
 
 - List available plugins in a per-host `PluginRegistry`, select roots by ID,
   inspect their prerequisites and build the same plan.

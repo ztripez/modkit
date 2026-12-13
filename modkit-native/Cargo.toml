@@ -6,6 +6,9 @@ rust-version = "1.85"
 license = "MIT OR Apache-2.0"
 description = "Discover local manifests and load trusted native extensions for Modkit"
 repository = "https://github.com/ztripez/modkit"
+documentation = "https://docs.rs/modkit-native"
+readme = "README.md"
+include = ["/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
 [features]
 default = ["host"]
